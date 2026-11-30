@@ -5,7 +5,7 @@
 앱 화면(frontend/src/app/privacy.tsx · terms.tsx)과 같은 내용이어야 한다 — 고칠 때 둘 다 고친다.
 """
 
-SUPPORT_EMAIL = "biteforecast@outlook.kr"
+SUPPORT_EMAIL = "biteforecast@gmail.com"
 UPDATED = "2026-11-26"
 
 PRIVACY_INTRO = (

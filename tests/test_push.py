@@ -188,5 +188,5 @@ def test_legal_pages(client):
     for path, title in (("/privacy", "개인정보 처리방침"), ("/terms", "이용약관")):
         r = client.get(path)
         assert r.status_code == 200 and r.headers["content-type"].startswith("text/html")
-        assert title in r.text and "biteforecast@outlook.kr" in r.text
+        assert title in r.text and "biteforecast@gmail.com" in r.text
     assert "국외 이전" in client.get("/privacy").text
