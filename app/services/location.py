@@ -214,3 +214,20 @@ def same_sea(db: Session, place: Place, station_id: int, ctx: LocationCtx | None
     if not st_sea or not p_sea:
         return None
     return bool(st_sea & p_sea)
+
+
+# 같은 큰 바다(남해서부·남해동부 → 남해)면 이 거리 안 조위관측소는 물때를 같이 쓴다 (2026-11-30).
+# 예: 경남 사천·남해(남해동부) ↔ 전남 여수·광양(남해서부) 25km. 다른 큰 바다(서해↔남해)는 계속 막는다
+SAME_BROAD_SEA_KM = 30.0
+
+
+def same_broad_sea(
+    db: Session, place: Place, station_id: int, km: float | None, ctx: LocationCtx | None = None
+) -> bool:
+    if km is None or km > SAME_BROAD_SEA_KM:
+        return False
+    st_sea = (ctx or location_ctx(db)).station_seas.get(station_id)
+    p_sea = sea_keywords(place)[0]
+    if not st_sea or not p_sea:
+        return False
+    return bool({x[:2] for x in st_sea} & {x[:2] for x in p_sea})

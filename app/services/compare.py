@@ -53,7 +53,7 @@ from app.schemas.compare import (
     WarningOut,
 )
 from app.services import regulation
-from app.services.location import LocationCtx, location_ctx, place_out, same_sea
+from app.services.location import LocationCtx, location_ctx, place_out, same_broad_sea, same_sea
 from app.services.regulation import evaluate
 from app.services.warning import collection_health, latest_snapshot
 from app.services.warning import evaluate as evaluate_warning
@@ -124,7 +124,9 @@ def prefetch(db: Session, places: list[Place], day: date) -> Prefetch:
             select(TideExtreme)
             .where(TideExtreme.station_id.in_(tide), TideExtreme.t >= lo, TideExtreme.t < hi)
             .order_by(TideExtreme.station_id, TideExtreme.t)
-        ) if tide else [],
+        )
+        if tide
+        else [],
         lambda r: r.station_id,
     )
     levels = grouped(
@@ -132,7 +134,9 @@ def prefetch(db: Session, places: list[Place], day: date) -> Prefetch:
             select(TideForecast)
             .where(TideForecast.station_id.in_(tide), TideForecast.t >= lo, TideForecast.t < hi)
             .order_by(TideForecast.station_id, TideForecast.t)
-        ) if tide else [],
+        )
+        if tide
+        else [],
         lambda r: r.station_id,
     )
     ocean = sorted(ids[StationRole.OCEAN])
@@ -147,7 +151,9 @@ def prefetch(db: Session, places: list[Place], day: date) -> Prefetch:
                 OceanReading.t < min(hi, now),
             )
             .order_by(OceanReading.station_id, OceanReading.metric, OceanReading.t)
-        ) if ocean and lo <= now else [],
+        )
+        if ocean and lo <= now
+        else [],
         lambda r: (r.station_id, r.metric),
     )
     tide_temp = grouped(
@@ -161,7 +167,9 @@ def prefetch(db: Session, places: list[Place], day: date) -> Prefetch:
                 OceanReading.t < min(hi, now),
             )
             .order_by(OceanReading.station_id, OceanReading.t)
-        ) if tide and lo <= now else [],
+        )
+        if tide and lo <= now
+        else [],
         lambda r: r.station_id,
     )
     fc = sorted(ids[StationRole.FORECAST])
@@ -177,7 +185,9 @@ def prefetch(db: Session, places: list[Place], day: date) -> Prefetch:
                 OceanReading.t < hi,
             )
             .order_by(OceanReading.station_id, OceanReading.metric, OceanReading.t)
-        ) if fc else [],
+        )
+        if fc
+        else [],
         lambda r: (r.station_id, r.metric),
     )
     forecast_last = {
@@ -191,7 +201,9 @@ def prefetch(db: Session, places: list[Place], day: date) -> Prefetch:
                     OceanReading.kind == DataKind.FORECAST,
                 )
                 .group_by(OceanReading.station_id, OceanReading.metric)
-            ) if fc else []
+            )
+            if fc
+            else []
         )
     }
     fi = sorted(ids[StationRole.FISHING_INDEX])
@@ -200,7 +212,9 @@ def prefetch(db: Session, places: list[Place], day: date) -> Prefetch:
             select(FishingIndex)
             .where(FishingIndex.station_id.in_(fi), FishingIndex.day == day)
             .order_by(FishingIndex.id)
-        ) if fi else [],
+        )
+        if fi
+        else [],
         lambda r: r.station_id,
     )
     snap = latest_snapshot(db)
@@ -408,7 +422,9 @@ def _place_compare(db: Session, place: Place, day: date, pf: Prefetch | None = N
     if tide is None:
         series.append(_unavailable("tide_extreme", "cm", DataKind.FORECAST, "NO_STATION"))
         series.append(_unavailable("tide_level", "cm", DataKind.FORECAST, "NO_STATION"))
-    elif same_sea(db, place, tide.station_id, pf.loc) is False:
+    elif same_sea(db, place, tide.station_id, pf.loc) is False and not same_broad_sea(
+        db, place, tide.station_id, tide.distance_km, pf.loc
+    ):
         # 거리가 가까워도 다른 바다를 보는 조위관측소면 대표 자료로 쓰지 않는다
         series.append(
             _unavailable(

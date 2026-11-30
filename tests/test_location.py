@@ -66,3 +66,43 @@ def test_suspect_place_gets_no_data_and_different_sea_tide_is_hidden(client):
     summary = {p["place_id"]: p for p in client.get(f"/api/v1/places-summary?date={day}").json()["places"]}
     assert summary[bad_id]["location_suspect"] is True
     assert summary[ok_id]["sea_group"] == "동해" and summary[ok_id]["next_tide"] is None
+
+
+def test_same_broad_sea_tide_is_used_within_30km(client):
+    """경남(남해동부) 낚시터 ↔ 전남(남해서부) 조위관측소 25km → 같은 남해라 물때를 쓴다 (2026-11-30)"""
+    lo, _ = kst_day_range(today_kst())
+    now = utcnow()
+    with SessionLocal() as db:
+        gn = Region(name="경남 물때검사군")
+        p = Place(name="남해동부 낚시터", lat=34.95, lon=128.02)
+        gn.places = [p]
+        jn = Region(name="전남 물때검사군")
+        jn.places = [Place(name="남해서부 기준", lat=34.751, lon=127.771)]
+        st = Station(
+            provider="KHOA",
+            external_id="DT_BROAD",
+            name="남해서부 테스트 조위",
+            kind=StationKind.TIDE,
+            lat=34.75,
+            lon=127.77,
+        )
+        db.add_all([gn, jn, st])
+        db.flush()
+        db.add_all(
+            [
+                PlaceStation(place_id=p.id, role=StationRole.TIDE, station_id=st.id, distance_km=25.0),
+                TideExtreme(
+                    station_id=st.id,
+                    t=lo + timedelta(hours=20),
+                    type=TideExtremeType.HIGH,
+                    level_cm=300,
+                    issued_at=now,
+                    fetched_at=now,
+                ),
+            ]
+        )
+        db.commit()
+        pid = p.id
+    o = client.get(f"/api/v1/places/{pid}/conditions", params={"date": str(today_kst())}).json()["place"]
+    ext = next(s for s in o["series"] if s["metric"] == "tide_extreme")
+    assert ext["status"] == "ok", ext
