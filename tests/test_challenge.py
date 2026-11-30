@@ -39,12 +39,12 @@ def spot(monkeypatch):
 
 
 def test_visit_rules_and_points(client, device, spot, monkeypatch):
-    near = {"lat": 34.4705, "lon": 127.1003}  # 약 60m
-    far = {"lat": 34.48, "lon": 127.10}  # 약 1.1km
+    near = {"within_m": 100}  # 폰에서 잰 거리 구간
+    far = {"within_m": 500}  # 낚시공원 반경 300m 밖
 
     assert client.post(f"{URL}/{spot}/visit", json=near).status_code == 401
     r = client.post(f"{URL}/{spot}/visit", json=far, headers=device)
-    assert r.status_code == 409 and "떨어져" in r.json()["error"]["message"]
+    assert r.status_code == 409 and "300m 안" in r.json()["error"]["message"]
 
     r = client.post(f"{URL}/{spot}/visit", json=near, headers=device)
     assert r.status_code == 200, r.text
@@ -68,7 +68,7 @@ def test_visit_rules_and_points(client, device, spot, monkeypatch):
 
 
 def test_blocked_by_warning_and_night(client, device, spot, monkeypatch):
-    near = {"lat": 34.4705, "lon": 127.1003}
+    near = {"within_m": 100}
     monkeypatch.setattr(warning, "evaluate", lambda db, place, *a, **k: SimpleNamespace(level="warning"))
     r = client.post(f"{URL}/{spot}/visit", json=near, headers=device)
     assert r.status_code == 409 and "특보" in r.json()["error"]["message"]
@@ -80,9 +80,7 @@ def test_blocked_by_warning_and_night(client, device, spot, monkeypatch):
 
 
 def test_not_a_spot(client, device, spot, places):
-    assert (
-        client.post(f"{URL}/{places[0]}/visit", json={"lat": 0, "lon": 0}, headers=device).status_code == 404
-    )
+    assert client.post(f"{URL}/{places[0]}/visit", json={"within_m": 100}, headers=device).status_code == 404
 
 
 def test_season_file_points_to_real_places():
@@ -131,7 +129,7 @@ def port(monkeypatch):
 
 
 def test_port_visit(client, device, port):
-    near = {"key": port.key, "lat": 34.7235, "lon": 127.7203}  # 약 400m
+    near = {"key": port.key, "within_m": 500}
     r = client.post("/api/v1/challenge-ports/visit", json=near, headers=device)
     assert r.status_code == 200, r.text
     assert r.json()["first"] is True and r.json()["points"] == 20 and r.json()["total"] == 1
@@ -140,9 +138,9 @@ def test_port_visit(client, device, port):
     assert (
         client.post("/api/v1/challenge-ports/visit", json=near, headers=device).status_code == 409
     )  # 하루 1번
-    far = {"key": port.key, "lat": 34.75, "lon": 127.72}
-    assert client.post("/api/v1/challenge-ports/visit", json=far, headers=device).status_code == 409
-    bad = {"key": "없는항|x", "lat": 34.72, "lon": 127.72}
+    no_dist = {"key": port.key}
+    assert client.post("/api/v1/challenge-ports/visit", json=no_dist, headers=device).status_code == 422
+    bad = {"key": "없는항|x", "within_m": 100}
     assert client.post("/api/v1/challenge-ports/visit", json=bad, headers=device).status_code == 404
     s = client.get("/api/v1/challenge-ports", headers=device).json()
     assert s["visited"] == 1 and s["spots"][0]["note"] == "항구 안 낚시 금지"
@@ -170,3 +168,9 @@ def test_visit_without_location(client, device, spot):
 def test_port_visit_without_location(client, device, port):
     r = client.post("/api/v1/challenge-ports/visit", json={"key": port.key, "within_m": 500}, headers=device)
     assert r.status_code == 200, r.text
+
+
+def test_coordinates_are_ignored(client, device, spot):
+    """예전 앱이 좌표만 보내면 도장 안 됨 (좌표로 거리 계산하지 않음) — 업데이트 안내"""
+    r = client.post(f"{URL}/{spot}/visit", json={"lat": 34.4705, "lon": 127.1003}, headers=device)
+    assert r.status_code == 422 and "업데이트" in r.json()["error"]["message"]

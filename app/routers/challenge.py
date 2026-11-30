@@ -18,7 +18,6 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from app.api.deps import CurrentUser, DbSession, Reader
-from app.core.geo import haversine_km
 from app.models import ChallengeVisit, Place
 from app.models.base import utcnow
 from app.services import warning
@@ -72,26 +71,16 @@ class SeasonOut(BaseModel):
 
 
 class VisitIn(BaseModel):
-    """도장 인증. 앱은 거리를 폰 안에서 재고 `within_m`(100/300/500 안)만 보낸다 — 위치는 서버로 오지 않는다.
-    lat/lon 은 예전 앱 호환용 (받아도 거리 계산에만 쓰고 저장하지 않음)"""
+    """도장 인증. 앱은 거리를 폰 안에서 재고 `within_m`(100/300/500 안)만 보낸다.
+    위치 좌표는 받지 않는다 (2026-11-30, 원스토어 「위치정보 미전송」 — 예전 앱이 보낸 lat/lon 은 무시)"""
 
     within_m: Literal[100, 300, 500] | None = None
-    lat: float | None = Field(default=None, ge=-90, le=90)
-    lon: float | None = Field(default=None, ge=-180, le=180)
 
 
-def _check_within(body: VisitIn, lat: float, lon: float, radius_m: int, what: str) -> int:
+def _check_within(body: VisitIn, radius_m: int, what: str) -> int:
     """반경 안인지 확인하고 기록할 거리 구간(m)을 돌려준다"""
-    if body.lat is not None and body.lon is not None:
-        km = haversine_km(body.lat, body.lon, lat, lon)
-        if km * 1000 > radius_m:
-            dist = f"{km:.1f}km" if km >= 1 else f"{round(km * 1000)}m"
-            raise HTTPException(
-                status_code=409, detail=f"{what}에서 {dist} 떨어져 있어요. {radius_m}m 안에서 찍을 수 있어요"
-            )
-        return 100 if km <= 0.1 else 300 if km <= 0.3 else 500
     if body.within_m is None:
-        raise HTTPException(status_code=422, detail="거리 확인 값이 없어요. 앱을 업데이트해 주세요")
+        raise HTTPException(status_code=422, detail="앱을 최신 버전으로 업데이트한 뒤 도장을 찍어 주세요")
     if body.within_m > radius_m:
         raise HTTPException(status_code=409, detail=f"{what}에서 {radius_m}m 안에서 찍을 수 있어요")
     return body.within_m
@@ -164,7 +153,7 @@ def visit(place_id: int, body: VisitIn, user: CurrentUser, db: DbSession):
     p = db.get(Place, place_id)
     if p is None or p.lat is None or p.lon is None:
         raise HTTPException(status_code=404, detail="장소 위치를 알 수 없어요")
-    within = _check_within(body, p.lat, p.lon, s["radius_m"], "장소")
+    within = _check_within(body, s["radius_m"], "장소")
     now = utcnow()
     if warning.evaluate(db, p).level == "warning":
         raise HTTPException(
@@ -290,7 +279,7 @@ def visit_port(body: PortVisitIn, user: CurrentUser, db: DbSession):
     spot = next((x for x in s["spots"] if x["key"] == body.key), None)
     if spot is None:
         raise HTTPException(status_code=404, detail="탐험 항구가 아니에요")
-    within = _check_within(body, spot["lat"], spot["lon"], s["radius_m"], "항구")
+    within = _check_within(body, s["radius_m"], "항구")
     # 배낚시 기준 특보 판정 (먼바다 특보도 막는다)
     as_place = SimpleNamespace(region_name=spot["region"], name=spot["name"], type=PlaceType.BOAT)
     if warning.evaluate(db, as_place).level == "warning":
