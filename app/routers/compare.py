@@ -117,7 +117,7 @@ def sources():
         ),
         DataSourceOut(
             agency="지방자치단체 (공공데이터포털)",
-            dataset="전국낚시터정보표준데이터 (낚시터 위치·요금·시설)",
+            dataset="행정안전부_낚시터정보 (낚시터 위치·요금·시설)",
             kind=DataKind.OBSERVED,
             connected=True,
             note="신고된 바다 낚시터 목록",

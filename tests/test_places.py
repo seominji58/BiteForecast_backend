@@ -20,7 +20,7 @@ def paid_place(client):
         db.add(
             PlaceInfo(
                 place_id=p.id,
-                source="전국낚시터정보표준데이터",
+                source="행정안전부_낚시터정보",
                 address="충청남도 검색군 바다면 1",
                 fee="1일 5만원",
             )
@@ -40,4 +40,4 @@ def test_place_fields_and_detail(client, paid_place):
     p = next(x for x in client.get(URL, params={"q": "좌대"}).json() if x["id"] == paid_place)
     assert p["region_name"] == "충남 검색군" and p["type"] == "paid" and p["address"].startswith("충청남도")
     d = client.get(f"{URL}/{paid_place}").json()
-    assert d["info"]["fee"] == "1일 5만원" and d["info"]["source"] == "전국낚시터정보표준데이터"
+    assert d["info"]["fee"] == "1일 5만원" and d["info"]["source"] == "행정안전부_낚시터정보"

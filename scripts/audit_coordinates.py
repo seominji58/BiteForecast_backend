@@ -2,7 +2,7 @@
 
 보고서: docs/03_데이터/2026-11-09_좌표품질_검증보고서.md
 
-입력: DB(낚시터·관측소 연결), 원본 CSV(전국낚시터정보표준데이터, 좌표 원문 글자 그대로)
+입력: DB(낚시터·관측소 연결), 원본 CSV(행정안전부_낚시터정보, 좌표 원문 글자 그대로)
 출력: CSV 한 줄 = 낚시터 한 곳, 요약 출력
 
 사용: python scripts/audit_coordinates.py <낚시터정보.csv> <출력.csv>
@@ -120,7 +120,7 @@ for p in places:
     src = p.info.source if p.info else ""
     group = (
         "공공데이터 표준"
-        if src.startswith("전국낚시터")
+        if src.startswith(("행정안전부_낚시터", "전국낚시터"))
         else "국립해양조사원 지점"
         if src.startswith("국립해양조사원")
         else "수동 지정"

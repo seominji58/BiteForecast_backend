@@ -1,7 +1,7 @@
 """seeds/places.json 생성 (지원 장소 목록).
 
 출처
-1. 전국낚시터정보표준데이터 (지자체 신고 낚시터, 공공데이터포털)
+1. 행정안전부_낚시터정보 (지자체 신고 낚시터, 공공데이터포털)
    낚시터유형 「바다」 중 좌표가 있는 곳 → 유료 낚시터(paid)
 2. 국립해양조사원 바다낚시지수 지점 (seeds/fishing_points.json)
    해상 거리 표기(예: 「…(27km)」)가 있으면 선상(boat), 아니면 포인트(point)
@@ -104,7 +104,7 @@ def load_csv(path: Path) -> list[dict]:
                 "lat": round(float(r["WGS84위도"]), 6),
                 "lon": round(float(r["WGS84경도"]), 6),
                 "info": {
-                    "source": "전국낚시터정보표준데이터",
+                    "source": "행정안전부_낚시터정보",
                     "address": addr or None,
                     "phone": clean(r["낚시터전화번호"]),
                     "species": clean(r["주요어종"]),
@@ -194,7 +194,7 @@ def main() -> None:
         by_region[p["region"]].append({k: v for k, v in p.items() if k != "region"})
     out = {
         "_note": (
-            "지원 장소. 출처: 전국낚시터정보표준데이터(바다·좌표 있음), "
+            "지원 장소. 출처: 행정안전부_낚시터정보(바다·좌표 있음), "
             "국립해양조사원 바다낚시지수 지점, 수동 지정. "
             "좌표는 각 출처 값 그대로이며 정확한 낚시 지점을 보증하지 않는다. "
             "scripts/build_places.py 로 생성."
