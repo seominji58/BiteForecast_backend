@@ -88,3 +88,12 @@ def test_kill_switch(client, device, monkeypatch):
     assert client.get(f"{URL}/status", headers=device).json()["enabled"] is False
     q = {"messages": [{"role": "user", "content": "a"}]}
     assert client.post(URL, json=q, headers=device).status_code == 503
+
+
+def test_plain_text_strips_markdown():
+    # 앱은 마크다운을 그리지 않는다: ** 가 그대로 보이던 문제 (2026-12-03)
+    from app.services.ask import plain_text
+
+    raw = "이번 주말은 **12/5(토)**가 좋아요.\n## 추천\n- **외옹치항** ‘매우좋음’\n* `남애항` 좋음"
+    assert plain_text(raw) == "이번 주말은 12/5(토)가 좋아요.\n추천\n· 외옹치항 ‘매우좋음’\n· 남애항 좋음"
+    assert plain_text("파고 0.5m · 바람 3m/s") == "파고 0.5m · 바람 3m/s"

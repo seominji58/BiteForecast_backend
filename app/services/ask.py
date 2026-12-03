@@ -38,6 +38,7 @@ SYSTEM = """당신은 한국 바다낚시 앱 「입질예보」의 도우미입
 4. 「가도 돼?」처럼 출조 여부를 묻으면 수치와 특보만 알려 주고, 판단은 기상청 특보와 현장 상황으로 하라고 하세요. 「안전하다」고 단정하지 마세요.
 5. 낚시 장소를 추천할 때는 공식 바다낚시지수(국립해양조사원) 등급을 근거로 하고, 지수는 조과를 보장하지 않는다고 덧붙이세요.
 6. 낚시와 관계없는 질문에는 앱 사용과 바다낚시 질문만 도울 수 있다고 하세요.
+7. 앱은 글자를 그대로 보여 줘요. **굵게**, # 제목, 표, 코드 같은 마크다운 기호를 쓰지 말고 일반 문장으로 쓰세요. 목록이 필요하면 줄을 바꿔 「· 」로 시작하세요.
 오늘(한국 시간)은 {today} 입니다. 조회할 수 있는 날짜는 {first}부터 {last}까지예요."""
 
 TOOLS = [
@@ -330,6 +331,16 @@ def remaining(user_id: int) -> int:
         return max(0, s.ask_daily_per_user - _quota.per_user.get(user_id, 0))
 
 
+def plain_text(s: str) -> str:
+    """앱은 마크다운을 그리지 않으므로 기호를 걷어 낸다 (2026-12-03, 답변에 ** 가 그대로 보이던 문제)"""
+    s = re.sub(r"\*\*(.+?)\*\*", r"\1", s, flags=re.S)
+    s = re.sub(r"__(.+?)__", r"\1", s, flags=re.S)
+    s = re.sub(r"`([^`]*)`", r"\1", s)
+    s = re.sub(r"^\s{0,3}#{1,6}\s+", "", s, flags=re.M)
+    s = re.sub(r"^\s*[-*]\s+", "· ", s, flags=re.M)
+    return s.replace("**", "").strip()
+
+
 def ask(db: Session, history: list[dict], place_hint: str | None = None) -> tuple[str, dict[int, str]]:
     """history: [{role: user|assistant, content}] (마지막은 user). (답, 참고한 낚시터) 를 돌려준다"""
     s = get_settings()
@@ -374,6 +385,7 @@ def ask(db: Session, history: list[dict], place_hint: str | None = None) -> tupl
                     for c in (o.get("content") or [])
                     if c.get("type") == "output_text"
                 ).strip()
+                text = plain_text(text)
                 return text or "답을 만들지 못했어요. 질문을 조금 바꿔 다시 물어봐 주세요.", seen
             items.extend(out)  # 추론·도구 호출 항목을 그대로 다음 요청에
             for c in calls:
